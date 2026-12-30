@@ -52,10 +52,11 @@ and see if this crate is completely redundant with those.
 
 ## Releases
 
-Releases are made by [release-plz](https://release-plz.dev/). Every push to
-`main` updates a pull request with the next version and its `CHANGELOG.md`
-entry. Merging that pull request publishes the crate to crates.io and tags the
-release.
+Releases are made by [release-plz](https://release-plz.dev/). After CI passes
+on `main`, release-plz prepares or updates a pull request with the next version
+and its `CHANGELOG.md` entry. Once that pull request is merged and CI passes
+on the merged commit, release-plz publishes the crate to crates.io and tags
+the release.
 
 The version and the changelog are computed from the commit messages, so these
 must follow [Conventional Commits](https://www.conventionalcommits.org/):

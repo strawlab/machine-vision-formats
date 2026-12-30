@@ -1,8 +1,10 @@
 name: build
 
 on:
+  workflow_call:
   push:
-    branches: ["**"]
+    # On main, release-plz.yml calls this workflow before publishing.
+    branches: ["**", "!main"]
   pull_request:
     branches: ["**"]
 
