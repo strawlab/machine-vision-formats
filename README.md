@@ -40,6 +40,22 @@ and see if this crate is completely redundant with those.
     cargo +nightly build --no-default-features --features "alloc"
     cargo +nightly build --no-default-features
 
+## Releases
+
+Releases are made by [release-plz](https://release-plz.dev/). Every push to
+`main` updates a pull request with the next version and its `CHANGELOG.md`
+entry. Merging that pull request publishes the crate to crates.io and tags the
+release.
+
+The version and the changelog are computed from the commit messages, so these
+must follow [Conventional Commits](https://www.conventionalcommits.org/):
+`feat:` for a new feature, `fix:` for a bug fix, `perf:` for a speedup,
+`deprecated:` for a deprecation, `changed:` for another change to what the
+crate does or requires and `docs:` for documentation, with `!` after the type
+(`feat!:`) for a breaking change. Commits that do not change the published
+crate (`ci:`, `test:`, `chore:`, `style:`, `build:`) are left out of the
+changelog.
+
 ## Code of conduct
 
 Anyone who interacts with this software in any space, including but not limited
