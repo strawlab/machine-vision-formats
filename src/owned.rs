@@ -91,12 +91,18 @@ impl<FMT: PixelFormat> OImage<FMT> {
         })
     }
 
+    /// Move the source buffer into an owned image, preserving its stride.
+    ///
+    /// # Panics
+    ///
+    /// Panics if [`Self::new`] rejects the source layout or buffer, or if the
+    /// pixel format is unknown.
     pub fn from_owned(orig: impl OwnedImageStride<FMT>) -> Self {
         let width = orig.width();
         let height = orig.height();
         let stride = orig.stride();
         let buf: Vec<u8> = orig.into(); // move data
-        Self::new(width, height, stride, buf).unwrap()
+        Self::new(width, height, stride, buf).expect("source image has an invalid layout")
     }
 }
 
@@ -130,19 +136,19 @@ impl<F: PixelFormat> std::fmt::Debug for OImage<F> {
 }
 
 impl<F: PixelFormat> OImage<F> {
+    /// Copy the entire source buffer, including any padding, preserving its stride.
+    ///
+    /// # Panics
+    ///
+    /// Panics if [`Self::new`] rejects the source layout or buffer, or if the
+    /// pixel format is unknown.
     pub fn copy_from<FRAME: crate::ImageStride<F>>(frame: &FRAME) -> OImage<F> {
         let width = frame.width();
         let height = frame.height();
         let stride = frame.stride();
         let buf = frame.image_data().to_vec(); // copy data
 
-        Self {
-            width,
-            height,
-            stride,
-            buf,
-            fmt: std::marker::PhantomData,
-        }
+        Self::new(width, height, stride, buf).expect("source image has an invalid layout")
     }
 }
 
@@ -254,4 +260,32 @@ fn reject_impossible_buffer_sizes() {
         crate::PixFmt::RGBA8.row_bytes(u32::MAX),
         usize::try_from(4 * u64::from(u32::MAX)).ok()
     );
+}
+
+#[test]
+#[should_panic(expected = "source image has an invalid layout")]
+fn copy_from_rejects_short_stride() {
+    // Simulate an external ImageStride with enough bytes but overlapping rows.
+    let mut source = OImage::<crate::pixel_format::Mono8>::zeros(3, 2, 3).unwrap();
+    source.stride = 2;
+    OImage::copy_from(&source);
+}
+
+#[test]
+#[should_panic(expected = "source image has an invalid layout")]
+fn copy_from_rejects_short_buffer() {
+    let mut source = OImage::<crate::pixel_format::Mono8>::zeros(3, 2, 4).unwrap();
+    source.buf.pop();
+    OImage::copy_from(&source);
+}
+
+#[test]
+fn copy_from_preserves_padding_and_pixels() {
+    use crate::{image_ref::ImageRef, pixel_format::Mono8};
+
+    let data = [1, 2, 3, 0, 4, 5, 6];
+    let source = ImageRef::<Mono8>::new(3, 2, 4, &data).unwrap();
+    let copy = OImage::copy_from(&source);
+    assert_eq!((copy.width(), copy.height(), copy.stride()), (3, 2, 4));
+    assert_eq!(copy.image_data(), &data);
 }
