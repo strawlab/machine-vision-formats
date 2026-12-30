@@ -285,7 +285,7 @@ define_pixel_format!(
 );
 define_pixel_format!(
     Mono32f,
-    "Luminance, 32 bytes per pixel, Little-Endian, IEEE-754"
+    "Luminance, 4 bytes per pixel, little-endian IEEE 754 binary32"
 );
 
 define_pixel_format!(
