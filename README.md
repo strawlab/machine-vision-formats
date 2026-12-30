@@ -37,8 +37,8 @@ and see if this crate is completely redundant with those.
 ## Test compilation with all feature variants
 
     cargo build
-    cargo +nightly build --no-default-features --features "alloc"
-    cargo +nightly build --no-default-features
+    cargo build --no-default-features --features "alloc"
+    cargo build --no-default-features
 
 ## Releases
 

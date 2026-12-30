@@ -6,27 +6,59 @@ on:
   pull_request:
     branches: ["**"]
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   std-ubuntu:
+    name: Lint, build and test
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
-      - name: Build (no std, no alloc)
-        run: cargo build --no-default-features
-      - name: Build (no std)
-        run: cargo build --no-default-features --features alloc
-      - name: Build
-        run: cargo build
+      - uses: actions/checkout@v6
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      # The tests need std, so without it only the library is checked.
+      - name: Clippy (no std)
+        run: cargo clippy --no-default-features --features alloc -- -D warnings
+      - name: Clippy (no std, no alloc)
+        run: cargo clippy --no-default-features -- -D warnings
       - name: Test
         run: cargo test
+      - name: Documentation
+        run: cargo doc --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
 
-  nostd-ubuntu:
+  msrv:
+    name: Minimum supported Rust version
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
-      - name: Install ARM target
-        run: rustup target add thumbv7em-none-eabihf
-      - name: Build
+      - uses: actions/checkout@v6
+      - name: Test with the rust-version declared in Cargo.toml
+        run: |
+          msrv=$(cargo metadata --no-deps --format-version 1 | jq -er '.packages[0].rust_version')
+          rustup toolchain install "$msrv" --profile minimal
+          cargo +"$msrv" test
+
+  nostd-ubuntu:
+    name: Build without std for ARM
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Rust with the ARM target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv7em-none-eabihf
+      - name: Build (no std, no alloc)
         run: cargo build --no-default-features --target thumbv7em-none-eabihf
+      - name: Build (no std)
+        run: cargo build --no-default-features --features alloc --target thumbv7em-none-eabihf
