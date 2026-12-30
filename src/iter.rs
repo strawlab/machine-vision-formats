@@ -63,7 +63,16 @@ impl<'a> Iterator for RowChunksExact<'a> {
         self.buf = rest;
         Some(&row[..self.valid_stride])
     }
+
+    #[inline]
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.height, Some(self.height))
+    }
 }
+
+impl ExactSizeIterator for RowChunksExact<'_> {}
+
+impl std::iter::FusedIterator for RowChunksExact<'_> {}
 
 impl<'a> DoubleEndedIterator for RowChunksExact<'a> {
     #[inline]
@@ -140,7 +149,16 @@ impl<'a> Iterator for RowChunksExactMut<'a> {
         self.buf = rest;
         Some(&mut row[..self.valid_stride])
     }
+
+    #[inline]
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.height, Some(self.height))
+    }
 }
+
+impl ExactSizeIterator for RowChunksExactMut<'_> {}
+
+impl std::iter::FusedIterator for RowChunksExactMut<'_> {}
 
 impl<'a> DoubleEndedIterator for RowChunksExactMut<'a> {
     #[inline]
@@ -556,6 +574,60 @@ mod test {
                 assert_eq!(row3, Some(&[32, 33][..]));
                 assert_eq!(rowchunk_iter.next_back(), None);
             }
+        }
+    }
+
+    #[test]
+    fn test_len() {
+        const STRIDE: usize = 10;
+        const W: u32 = 8;
+        const H: u32 = 3;
+        // The buffer ends at the last pixel, before the padding of the last row.
+        let mut image_data = [0u8; STRIDE * 2 + W as usize];
+
+        {
+            let im = RoiIm {
+                width: W,
+                height: H,
+                stride: STRIDE,
+                buf: &image_data,
+            };
+            let mut rowchunk_iter = im.rowchunks_exact();
+            assert_eq!(rowchunk_iter.len(), 3);
+            assert_eq!(rowchunk_iter.size_hint(), (3, Some(3)));
+            assert!(rowchunk_iter.next().is_some());
+            assert_eq!(rowchunk_iter.len(), 2);
+            assert!(rowchunk_iter.next_back().is_some());
+            assert_eq!(rowchunk_iter.len(), 1);
+            assert!(rowchunk_iter.next().is_some());
+            assert_eq!(rowchunk_iter.len(), 0);
+            // The iterator is fused: it stays at its end.
+            assert!(rowchunk_iter.next().is_none());
+            assert!(rowchunk_iter.next_back().is_none());
+            assert!(rowchunk_iter.next().is_none());
+            assert_eq!(rowchunk_iter.len(), 0);
+        }
+
+        {
+            let mut im = RoiImMut {
+                width: W,
+                height: H,
+                stride: STRIDE,
+                buf: &mut image_data,
+            };
+            let mut rowchunk_iter = im.rowchunks_exact_mut();
+            assert_eq!(rowchunk_iter.len(), 3);
+            assert_eq!(rowchunk_iter.size_hint(), (3, Some(3)));
+            assert!(rowchunk_iter.next().is_some());
+            assert_eq!(rowchunk_iter.len(), 2);
+            assert!(rowchunk_iter.next_back().is_some());
+            assert_eq!(rowchunk_iter.len(), 1);
+            assert!(rowchunk_iter.next().is_some());
+            assert_eq!(rowchunk_iter.len(), 0);
+            assert!(rowchunk_iter.next().is_none());
+            assert!(rowchunk_iter.next_back().is_none());
+            assert!(rowchunk_iter.next().is_none());
+            assert_eq!(rowchunk_iter.len(), 0);
         }
     }
 }
