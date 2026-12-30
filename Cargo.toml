@@ -1,6 +1,6 @@
 [package]
 name = "machine-vision-formats"
-version = "0.1.7"
+version = "0.1.8"
 authors = ["Andrew Straw <strawman@astraw.com>"]
 edition = "2024"
 categories = [
