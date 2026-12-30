@@ -38,6 +38,8 @@ jobs:
         run: cargo clippy --no-default-features -- -D warnings
       - name: Test
         run: cargo test
+      - name: Test optimized builds
+        run: cargo test --release
       - name: Documentation
         run: cargo doc --no-deps
         env:
