@@ -71,17 +71,32 @@ impl PixFmt {
             NV12 => 12,
         }
     }
-    /// The smallest stride with which rows of `width` pixels do not overlap.
-    ///
-    /// This is the number of bytes holding the pixels of one row. NV12 is
-    /// planar, and a row of its luma plane has one byte per pixel.
-    pub(crate) fn min_stride(&self, width: u32) -> usize {
-        match self {
-            #[expect(deprecated, reason = "retain NV12 compatibility")]
-            PixFmt::NV12 => width as usize,
-            _ => self.bits_per_pixel() as usize * width as usize / 8,
-        }
+    // A u32 width times a u8 bit count fits in u64, even on 32-bit targets.
+    pub(crate) fn row_bytes(&self, width: u32) -> Option<usize> {
+        usize::try_from(u64::from(width) * u64::from(self.bits_per_pixel()) / 8).ok()
     }
+
+    /// Minimum slice length, excluding padding after the final row.
+    pub(crate) fn min_buffer_len(&self, width: u32, height: u32, stride: usize) -> Option<usize> {
+        let row_bytes = self.row_bytes(width)?;
+        // NV12 uses the luma pitch but retains the legacy size estimate.
+        let min_stride = match self {
+            #[expect(deprecated, reason = "retain NV12 compatibility")]
+            PixFmt::NV12 => usize::try_from(width).ok()?,
+            _ => row_bytes,
+        };
+        if stride < min_stride {
+            return None;
+        }
+        if height == 0 {
+            return Some(0);
+        }
+        let last = usize::try_from(height - 1).ok()?;
+        let len = stride.checked_mul(last)?.checked_add(row_bytes)?;
+        // Neither a byte slice nor a Vec can exceed isize::MAX bytes.
+        (len <= isize::MAX as usize).then_some(len)
+    }
+
     /// The name of the pixel format.
     pub const fn as_str(&self) -> &'static str {
         use PixFmt::*;

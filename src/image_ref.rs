@@ -17,21 +17,11 @@ impl<'a, FMT: PixelFormat> ImageRef<'a, FMT> {
     /// Use a `&[u8]` slice as the backing store for an ImageRef.
     ///
     /// Returns None if the buffer is not large enough to store an image of the
-    /// desired properties, or if `stride` is smaller than a row of the image.
+    /// desired properties, if the size overflows, or if `stride` is smaller than a row.
     pub fn new(width: u32, height: u32, stride: usize, buf: &'a [u8]) -> Option<Self> {
         let fmt = crate::pixel_format::pixfmt::<FMT>().unwrap();
-        let min_stride = fmt.bits_per_pixel() as usize * width as usize / 8;
-
-        if stride < fmt.min_stride(width) {
+        if buf.len() < fmt.min_buffer_len(width, height, stride)? {
             return None;
-        }
-        if height > 0 {
-            // Check buffer size. (With height==0, we accept zero length
-            // buffer.)
-            let sz = stride * (height as usize - 1) + min_stride;
-            if buf.len() < sz {
-                return None;
-            }
         }
         Some(Self {
             width,
@@ -92,21 +82,11 @@ impl<'a, FMT: PixelFormat> ImageRefMut<'a, FMT> {
     /// Use a `&mut [u8]` slice as the backing store for an ImageRefMut.
     ///
     /// Returns None if the buffer is not large enough to store an image of the
-    /// desired properties, or if `stride` is smaller than a row of the image.
+    /// desired properties, if the size overflows, or if `stride` is smaller than a row.
     pub fn new(width: u32, height: u32, stride: usize, buf: &'a mut [u8]) -> Option<Self> {
         let fmt = crate::pixel_format::pixfmt::<FMT>().unwrap();
-        let min_stride = fmt.bits_per_pixel() as usize * width as usize / 8;
-
-        if stride < fmt.min_stride(width) {
+        if buf.len() < fmt.min_buffer_len(width, height, stride)? {
             return None;
-        }
-        if height > 0 {
-            // Check buffer size. (With height==0, we accept zero length
-            // buffer.)
-            let sz = stride * (height as usize - 1) + min_stride;
-            if buf.len() < sz {
-                return None;
-            }
         }
         Some(Self {
             width,

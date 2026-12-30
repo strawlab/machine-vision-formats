@@ -16,13 +16,11 @@ where
 {
     fn rowchunks_exact(&self) -> RowChunksExact<'_> {
         let fmt = pixel_format::pixfmt::<F>().unwrap();
-        let valid_stride = fmt.bits_per_pixel() as usize * self.width() as usize / 8;
+        let valid_stride = fmt.row_bytes(self.width()).expect("row size overflow");
 
         let stride = self.stride();
         let height = self.height() as usize;
         let buf = self.buffer_ref().data;
-        let max_len = buf.len().min(stride * height);
-        let buf = &buf[..max_len];
 
         RowChunksExact {
             height,
@@ -83,7 +81,11 @@ impl<'a> DoubleEndedIterator for RowChunksExact<'a> {
         self.height -= 1;
         // self.buf begins with first row. We want to return the last row, which
         // may be partial.
-        let (rest, row) = self.buf.split_at(self.height * self.stride);
+        let (rest, row) = self.buf.split_at(
+            self.height
+                .checked_mul(self.stride)
+                .expect("row offset overflow"),
+        );
         self.buf = rest;
         Some(&row[..self.valid_stride])
     }
@@ -102,13 +104,11 @@ where
 {
     fn rowchunks_exact_mut(&mut self) -> RowChunksExactMut<'_> {
         let fmt = pixel_format::pixfmt::<F>().unwrap();
-        let valid_stride = fmt.bits_per_pixel() as usize * self.width() as usize / 8;
+        let valid_stride = fmt.row_bytes(self.width()).expect("row size overflow");
 
         let stride = self.stride();
         let height = self.height() as usize;
         let buf = self.buffer_mut_ref().data;
-        let max_len = buf.len().min(stride * height);
-        let buf = &mut buf[..max_len];
         RowChunksExactMut {
             height,
             buf,
@@ -170,7 +170,11 @@ impl<'a> DoubleEndedIterator for RowChunksExactMut<'a> {
         // self.buf begins with first row. We want to return the last row, which
         // may be partial.
         let buf = std::mem::take(&mut self.buf);
-        let (rest, row) = buf.split_at_mut(self.height * self.stride);
+        let (rest, row) = buf.split_at_mut(
+            self.height
+                .checked_mul(self.stride)
+                .expect("row offset overflow"),
+        );
         self.buf = rest;
         Some(&mut row[..self.valid_stride])
     }

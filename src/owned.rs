@@ -60,24 +60,12 @@ impl<FMT: PixelFormat> OImage<FMT> {
     /// image.
     ///
     /// Returns None if the buffer is not large enough to store an image of the
-    /// desired properties, or if `stride` is smaller than a row of the image.
+    /// desired properties, if the size overflows, or if `stride` is smaller than a row.
     pub fn new(width: u32, height: u32, stride: usize, buf: Vec<u8>) -> Option<Self> {
         let fmt = crate::pixel_format::pixfmt::<FMT>().unwrap();
-        let min_stride = fmt.bits_per_pixel() as usize * width as usize / 8;
-
-        if stride < fmt.min_stride(width) {
+        if buf.len() < fmt.min_buffer_len(width, height, stride)? {
             return None;
         }
-
-        if height > 0 {
-            // Check buffer size. (With height==0, we accept zero length
-            // buffer.)
-            let sz = stride * (height as usize - 1) + min_stride;
-            if buf.len() < sz {
-                return None;
-            }
-        }
-
         Some(Self {
             width,
             height,
@@ -89,20 +77,10 @@ impl<FMT: PixelFormat> OImage<FMT> {
 
     /// Allocate minimum size buffer for image and fill with zeros
     ///
-    /// Returns None if `stride` is smaller than a row of the image.
+    /// Returns None if the size overflows or `stride` is smaller than a row.
     pub fn zeros(width: u32, height: u32, stride: usize) -> Option<Self> {
         let fmt = crate::pixel_format::pixfmt::<FMT>().unwrap();
-        let valid_stride = fmt.bits_per_pixel() as usize * width as usize / 8;
-
-        if stride < fmt.min_stride(width) {
-            return None;
-        }
-
-        let sz = if height == 0 {
-            0
-        } else {
-            stride * (height as usize - 1) + valid_stride
-        };
+        let sz = fmt.min_buffer_len(width, height, stride)?;
         let buf = vec![0u8; sz];
         Some(Self {
             width,
@@ -250,4 +228,30 @@ fn test_stride_smaller_than_a_row() {
     // NV12 is planar. A row of its luma plane has one byte per pixel.
     assert!(OImage::<NV12>::new(4, 2, 3, vec![0u8; 100]).is_none());
     assert!(OImage::<NV12>::new(4, 2, 4, vec![0u8; 100]).is_some());
+}
+
+#[test]
+fn reject_impossible_buffer_sizes() {
+    use crate::{
+        image_ref::{ImageRef, ImageRefMut},
+        pixel_format::Mono8,
+    };
+
+    // Addition overflow, multiplication overflow, and an unrepresentable slice.
+    for (height, stride) in [
+        (2, usize::MAX),
+        (3, usize::MAX / 2 + 1),
+        (2, isize::MAX as usize),
+    ] {
+        assert!(ImageRef::<Mono8>::new(1, height, stride, &[]).is_none());
+        assert!(ImageRefMut::<Mono8>::new(1, height, stride, &mut []).is_none());
+        assert!(OImage::<Mono8>::new(1, height, stride, vec![]).is_none());
+        assert!(OImage::<Mono8>::zeros(1, height, stride).is_none());
+    }
+    // A wide row may fit in bytes even when its bit count overflows usize.
+    assert_eq!(crate::PixFmt::RGB8.row_bytes(1 << 29), Some(3 << 29));
+    assert_eq!(
+        crate::PixFmt::RGBA8.row_bytes(u32::MAX),
+        usize::try_from(4 * u64::from(u32::MAX)).ok()
+    );
 }
