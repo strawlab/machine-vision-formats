@@ -52,39 +52,31 @@ impl std::fmt::Debug for RowChunksExact<'_> {
 impl<'a> Iterator for RowChunksExact<'a> {
     type Item = &'a [u8];
 
+    #[inline]
     fn next(&mut self) -> Option<Self::Item> {
         if self.height == 0 {
             return None;
         }
-        debug_assert!(self.buf.len() >= self.valid_stride);
-        let mut data: &'a [u8] = &[];
-        std::mem::swap(&mut self.buf, &mut data);
         self.height -= 1;
-        if data.len() > self.stride {
-            let (first, rest) = data.split_at(self.stride);
-            self.buf = rest;
-            Some(&first[..self.valid_stride])
-        } else {
-            Some(&data[..self.valid_stride])
-        }
+        // The last row may end before its padding.
+        let (row, rest) = self.buf.split_at(self.stride.min(self.buf.len()));
+        self.buf = rest;
+        Some(&row[..self.valid_stride])
     }
 }
 
 impl<'a> DoubleEndedIterator for RowChunksExact<'a> {
+    #[inline]
     fn next_back(&mut self) -> Option<Self::Item> {
         if self.height == 0 {
             return None;
         }
-        debug_assert!(self.buf.len() >= self.valid_stride);
+        self.height -= 1;
         // self.buf begins with first row. We want to return the last row, which
         // may be partial.
-        let last_row_start = (self.height - 1) * self.stride;
-        let mut data: &[u8] = &[];
-        std::mem::swap(&mut self.buf, &mut data);
-        let (first, rest) = data.split_at(last_row_start);
-        self.buf = first;
-        self.height -= 1;
-        Some(&rest[..self.valid_stride])
+        let (rest, row) = self.buf.split_at(self.height * self.stride);
+        self.buf = rest;
+        Some(&row[..self.valid_stride])
     }
 }
 
@@ -136,39 +128,33 @@ impl std::fmt::Debug for RowChunksExactMut<'_> {
 impl<'a> Iterator for RowChunksExactMut<'a> {
     type Item = &'a mut [u8];
 
+    #[inline]
     fn next(&mut self) -> Option<Self::Item> {
         if self.height == 0 {
             return None;
         }
-        debug_assert!(self.buf.len() >= self.valid_stride);
-        let mut data: &'a mut [u8] = &mut [];
-        std::mem::swap(&mut self.buf, &mut data);
         self.height -= 1;
-        if data.len() > self.stride {
-            let (first, rest) = data.split_at_mut(self.stride);
-            self.buf = rest;
-            Some(&mut first[..self.valid_stride])
-        } else {
-            Some(&mut data[..self.valid_stride])
-        }
+        let buf = std::mem::take(&mut self.buf);
+        // The last row may end before its padding.
+        let (row, rest) = buf.split_at_mut(self.stride.min(buf.len()));
+        self.buf = rest;
+        Some(&mut row[..self.valid_stride])
     }
 }
 
 impl<'a> DoubleEndedIterator for RowChunksExactMut<'a> {
+    #[inline]
     fn next_back(&mut self) -> Option<Self::Item> {
         if self.height == 0 {
             return None;
         }
-        debug_assert!(self.buf.len() >= self.valid_stride);
+        self.height -= 1;
         // self.buf begins with first row. We want to return the last row, which
         // may be partial.
-        let last_row_start = (self.height - 1) * self.stride;
-        let mut data: &'a mut [u8] = &mut [];
-        std::mem::swap(&mut self.buf, &mut data);
-        let (first, rest) = data.split_at_mut(last_row_start);
-        self.buf = first;
-        self.height -= 1;
-        Some(&mut rest[..self.valid_stride])
+        let buf = std::mem::take(&mut self.buf);
+        let (rest, row) = buf.split_at_mut(self.height * self.stride);
+        self.buf = rest;
+        Some(&mut row[..self.valid_stride])
     }
 }
 
