@@ -196,3 +196,27 @@ fn test_alloc() {
         }
     }
 }
+
+#[test]
+fn test_buffer_size() {
+    use crate::{iter::HasRowChunksExact, pixel_format::RGB8};
+
+    // RGB8 has 3 bytes per pixel, so a row of 3 pixels is 9 bytes.
+    const WIDTH: u32 = 3;
+    const HEIGHT: u32 = 2;
+    const STRIDE: usize = 12;
+    // The image ends at its last pixel, before the padding of the last row.
+    const MIN_LEN: usize = STRIDE + 9;
+
+    assert!(OImage::<RGB8>::new(WIDTH, HEIGHT, STRIDE, vec![0u8; MIN_LEN - 1]).is_none());
+    for len in [MIN_LEN, STRIDE * HEIGHT as usize] {
+        let im = OImage::<RGB8>::new(WIDTH, HEIGHT, STRIDE, vec![0u8; len]).unwrap();
+        assert_eq!(im.image_data().len(), len);
+        assert!(im.rowchunks_exact().map(|row| row.len()).eq([9, 9]));
+    }
+
+    // `zeros` allocates no padding for the last row.
+    let im = OImage::<RGB8>::zeros(WIDTH, HEIGHT, STRIDE).unwrap();
+    assert_eq!(im.image_data().len(), MIN_LEN);
+    assert!(im.rowchunks_exact().map(|row| row.len()).eq([9, 9]));
+}

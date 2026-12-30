@@ -151,3 +151,46 @@ impl<FMT: PixelFormat> Stride for ImageRefMut<'_, FMT> {
         self.stride
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{iter::HasRowChunksExact, pixel_format::RGB8};
+
+    // RGB8 has 3 bytes per pixel, so a row of 3 pixels is 9 bytes.
+    const WIDTH: u32 = 3;
+    const HEIGHT: u32 = 2;
+    const STRIDE: usize = 12;
+    /// The image ends at its last pixel, before the padding of the last row.
+    const MIN_LEN: usize = STRIDE + 9;
+
+    #[test]
+    fn image_ref_checks_the_buffer_size() {
+        let buf = [0u8; STRIDE * HEIGHT as usize];
+        assert!(ImageRef::<RGB8>::new(WIDTH, HEIGHT, STRIDE, &buf[..MIN_LEN - 1]).is_none());
+        for len in [MIN_LEN, buf.len()] {
+            let im = ImageRef::<RGB8>::new(WIDTH, HEIGHT, STRIDE, &buf[..len]).unwrap();
+            assert_eq!(
+                (im.width(), im.height(), im.stride()),
+                (WIDTH, HEIGHT, STRIDE)
+            );
+            assert_eq!(im.image_data().len(), len);
+            assert!(im.rowchunks_exact().map(|row| row.len()).eq([9, 9]));
+        }
+    }
+
+    #[test]
+    fn image_ref_mut_checks_the_buffer_size() {
+        let mut buf = [0u8; STRIDE * HEIGHT as usize];
+        assert!(ImageRefMut::<RGB8>::new(WIDTH, HEIGHT, STRIDE, &mut buf[..MIN_LEN - 1]).is_none());
+        for len in [MIN_LEN, buf.len()] {
+            let im = ImageRefMut::<RGB8>::new(WIDTH, HEIGHT, STRIDE, &mut buf[..len]).unwrap();
+            assert_eq!(
+                (im.width(), im.height(), im.stride()),
+                (WIDTH, HEIGHT, STRIDE)
+            );
+            assert_eq!(im.image_data().len(), len);
+            assert!(im.rowchunks_exact().map(|row| row.len()).eq([9, 9]));
+        }
+    }
+}
