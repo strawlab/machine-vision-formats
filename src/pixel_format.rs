@@ -67,6 +67,16 @@ impl PixFmt {
             NV12 => 12,
         }
     }
+    /// The smallest stride with which rows of `width` pixels do not overlap.
+    ///
+    /// This is the number of bytes holding the pixels of one row. NV12 is
+    /// planar, and a row of its luma plane has one byte per pixel.
+    pub(crate) fn min_stride(&self, width: u32) -> usize {
+        match self {
+            PixFmt::NV12 => width as usize,
+            _ => self.bits_per_pixel() as usize * width as usize / 8,
+        }
+    }
     /// The name of the pixel format.
     pub const fn as_str(&self) -> &'static str {
         use PixFmt::*;

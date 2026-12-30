@@ -17,12 +17,12 @@ impl<'a, FMT: PixelFormat> ImageRef<'a, FMT> {
     /// Use a `&[u8]` slice as the backing store for an ImageRef.
     ///
     /// Returns None if the buffer is not large enough to store an image of the
-    /// desired properties.
+    /// desired properties, or if `stride` is smaller than a row of the image.
     pub fn new(width: u32, height: u32, stride: usize, buf: &'a [u8]) -> Option<Self> {
         let fmt = crate::pixel_format::pixfmt::<FMT>().unwrap();
         let min_stride = fmt.bits_per_pixel() as usize * width as usize / 8;
 
-        if height == 0 {
+        if height == 0 || stride < fmt.min_stride(width) {
             return None;
         }
         let sz = stride * (height as usize - 1) + min_stride;
@@ -89,12 +89,12 @@ impl<'a, FMT: PixelFormat> ImageRefMut<'a, FMT> {
     /// Use a `&mut [u8]` slice as the backing store for an ImageRefMut.
     ///
     /// Returns None if the buffer is not large enough to store an image of the
-    /// desired properties.
+    /// desired properties, or if `stride` is smaller than a row of the image.
     pub fn new(width: u32, height: u32, stride: usize, buf: &'a mut [u8]) -> Option<Self> {
         let fmt = crate::pixel_format::pixfmt::<FMT>().unwrap();
         let min_stride = fmt.bits_per_pixel() as usize * width as usize / 8;
 
-        if height == 0 {
+        if height == 0 || stride < fmt.min_stride(width) {
             return None;
         }
         let sz = stride * (height as usize - 1) + min_stride;
@@ -192,5 +192,27 @@ mod tests {
             assert_eq!(im.image_data().len(), len);
             assert!(im.rowchunks_exact().map(|row| row.len()).eq([9, 9]));
         }
+    }
+
+    #[test]
+    fn a_stride_smaller_than_a_row_is_refused() {
+        use crate::pixel_format::{Mono8, NV12};
+
+        let mut buf = [0u8; 100];
+
+        // Rows of 9 bytes would overlap with a stride of 8.
+        assert!(ImageRef::<RGB8>::new(WIDTH, HEIGHT, 8, &buf).is_none());
+        assert!(ImageRef::<RGB8>::new(WIDTH, HEIGHT, 9, &buf).is_some());
+        assert!(ImageRefMut::<RGB8>::new(WIDTH, HEIGHT, 8, &mut buf).is_none());
+        assert!(ImageRefMut::<RGB8>::new(WIDTH, HEIGHT, 9, &mut buf).is_some());
+        // A single row has no following row, but its stride is checked alike.
+        assert!(ImageRef::<Mono8>::new(10, 1, 5, &buf).is_none());
+        assert!(ImageRefMut::<Mono8>::new(10, 1, 5, &mut buf).is_none());
+
+        // NV12 is planar. A row of its luma plane has one byte per pixel.
+        assert!(ImageRef::<NV12>::new(4, 2, 3, &buf).is_none());
+        assert!(ImageRef::<NV12>::new(4, 2, 4, &buf).is_some());
+        assert!(ImageRefMut::<NV12>::new(4, 2, 3, &mut buf).is_none());
+        assert!(ImageRefMut::<NV12>::new(4, 2, 4, &mut buf).is_some());
     }
 }

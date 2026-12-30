@@ -60,10 +60,14 @@ impl<FMT: PixelFormat> OImage<FMT> {
     /// image.
     ///
     /// Returns None if the buffer is not large enough to store an image of the
-    /// desired properties.
+    /// desired properties, or if `stride` is smaller than a row of the image.
     pub fn new(width: u32, height: u32, stride: usize, buf: Vec<u8>) -> Option<Self> {
         let fmt = crate::pixel_format::pixfmt::<FMT>().unwrap();
         let min_stride = fmt.bits_per_pixel() as usize * width as usize / 8;
+
+        if stride < fmt.min_stride(width) {
+            return None;
+        }
 
         if height > 0 {
             // Check buffer size. (With height==0, we accept zero length
@@ -84,9 +88,15 @@ impl<FMT: PixelFormat> OImage<FMT> {
     }
 
     /// Allocate minimum size buffer for image and fill with zeros
+    ///
+    /// Returns None if `stride` is smaller than a row of the image.
     pub fn zeros(width: u32, height: u32, stride: usize) -> Option<Self> {
         let fmt = crate::pixel_format::pixfmt::<FMT>().unwrap();
         let valid_stride = fmt.bits_per_pixel() as usize * width as usize / 8;
+
+        if stride < fmt.min_stride(width) {
+            return None;
+        }
 
         let sz = if height == 0 {
             0
@@ -219,4 +229,24 @@ fn test_buffer_size() {
     let im = OImage::<RGB8>::zeros(WIDTH, HEIGHT, STRIDE).unwrap();
     assert_eq!(im.image_data().len(), MIN_LEN);
     assert!(im.rowchunks_exact().map(|row| row.len()).eq([9, 9]));
+}
+
+#[test]
+fn test_stride_smaller_than_a_row() {
+    use crate::pixel_format::{Mono8, NV12, RGB8};
+
+    // Rows of 9 bytes would overlap with a stride of 8.
+    assert!(OImage::<RGB8>::new(3, 2, 8, vec![0u8; 100]).is_none());
+    assert!(OImage::<RGB8>::zeros(3, 2, 8).is_none());
+    assert!(OImage::<RGB8>::new(3, 2, 9, vec![0u8; 100]).is_some());
+    assert!(OImage::<RGB8>::zeros(3, 2, 9).is_some());
+    // A single row has no following row, but its stride is checked alike.
+    assert!(OImage::<Mono8>::new(10, 1, 5, vec![0u8; 100]).is_none());
+    // So is that of an image without rows.
+    assert!(OImage::<RGB8>::zeros(3, 0, 8).is_none());
+    assert!(OImage::<RGB8>::zeros(3, 0, 9).is_some());
+
+    // NV12 is planar. A row of its luma plane has one byte per pixel.
+    assert!(OImage::<NV12>::new(4, 2, 3, vec![0u8; 100]).is_none());
+    assert!(OImage::<NV12>::new(4, 2, 4, vec![0u8; 100]).is_some());
 }
