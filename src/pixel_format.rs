@@ -33,6 +33,9 @@ pub enum PixFmt {
     BayerGR32f,
     YUV444,
     YUV422,
+    #[deprecated(
+        note = "NV12 is planar and only partly supported: see the documentation of `pixel_format::NV12`"
+    )]
     NV12,
 }
 
@@ -64,6 +67,7 @@ impl PixFmt {
             BayerGR32f => 32,
             YUV444 => 24,
             YUV422 => 16,
+            #[expect(deprecated, reason = "retain NV12 compatibility")]
             NV12 => 12,
         }
     }
@@ -73,6 +77,7 @@ impl PixFmt {
     /// planar, and a row of its luma plane has one byte per pixel.
     pub(crate) fn min_stride(&self, width: u32) -> usize {
         match self {
+            #[expect(deprecated, reason = "retain NV12 compatibility")]
             PixFmt::NV12 => width as usize,
             _ => self.bits_per_pixel() as usize * width as usize / 8,
         }
@@ -95,6 +100,7 @@ impl PixFmt {
             BayerGR32f => "BayerGR32f",
             YUV444 => "YUV444",
             YUV422 => "YUV422",
+            #[expect(deprecated, reason = "retain NV12 compatibility")]
             NV12 => "NV12",
         }
     }
@@ -139,7 +145,10 @@ impl std::str::FromStr for PixFmt {
         } else if instr == "YUV422" {
             Ok(YUV422)
         } else if instr == "NV12" {
-            Ok(NV12)
+            #[expect(deprecated, reason = "retain NV12 compatibility")]
+            {
+                Ok(NV12)
+            }
         } else {
             Err("Cannot parse string")
         }
@@ -149,6 +158,7 @@ impl std::str::FromStr for PixFmt {
 #[test]
 fn test_pixfmt_roundtrip() {
     use PixFmt::*;
+    #[expect(deprecated, reason = "test NV12 compatibility")]
     let fmts = [
         Mono8, Mono32f, RGB8, RGBA8, BayerRG8, BayerRG32f, BayerBG8, BayerBG32f, BayerGB8,
         BayerGB32f, BayerGR8, BayerGR32f, YUV444, YUV422, NV12,
@@ -191,7 +201,10 @@ where
         try_downcast!(BayerGR32f, &orig);
         try_downcast!(YUV444, &orig);
         try_downcast!(YUV422, &orig);
-        try_downcast!(NV12, &orig);
+        #[expect(deprecated, reason = "retain NV12 compatibility")]
+        {
+            try_downcast!(NV12, &orig);
+        }
         Err("unknown PixelFormat implementation could not be converted to PixFmt")
     }
 }
@@ -228,7 +241,10 @@ fn test_compile_runtime_roundtrip() {
     gen_test!(BayerGR32f);
     gen_test!(YUV444);
     gen_test!(YUV422);
-    gen_test!(NV12);
+    #[expect(deprecated, reason = "retain NV12 compatibility")]
+    {
+        gen_test!(NV12);
+    }
 }
 
 /// Implementations of this trait describe the format of raw image data.
@@ -279,7 +295,29 @@ define_pixel_format!(BayerGR8, "Bayer Green Red pattern, 1 byte per pixel.");
 define_pixel_format!(BayerGR32f, "Bayer Green Red pattern, 4 bytes per pixel.");
 define_pixel_format!(YUV444, "YUV 4:4:4 8-bit, total 3 bytes per pixel.");
 define_pixel_format!(YUV422, "YUV 4:2:2 8-bit, total 2 bytes per pixel.");
-define_pixel_format!(NV12, "NV12 format, average 12 bits per pixel");
+/// NV12 format, average 12 bits per pixel.
+///
+/// NV12 is planar: a plane of luma with one byte per pixel is followed by a plane
+/// of interleaved U and V at half the resolution. The other formats of this
+/// crate are packed, and NV12 is only partly supported:
+///
+/// - An image type can label a buffer which other code lays out as NV12, such as
+///   the input buffer of a hardware video encoder. The stride is that of the luma
+///   plane and must be at least the width.
+/// - The image constructors check the buffer size as if every row held 1.5 bytes
+///   per pixel. They do not check that the buffer has room for the chroma plane.
+/// - The row iterators of the [iter](crate::iter) module do not give meaningful
+///   rows for an NV12 image, and may panic.
+///
+/// For these reasons NV12 is deprecated. It stays available, as the input of
+/// hardware video encoders is laid out this way.
+#[deprecated(
+    note = "NV12 is planar and only partly supported: the buffer size check and the row iterators do not handle it"
+)]
+#[derive(Clone, Debug)]
+pub struct NV12 {}
+#[expect(deprecated, reason = "retain NV12 compatibility")]
+impl PixelFormat for NV12 {}
 
 #[test]
 fn test_debug_types() {

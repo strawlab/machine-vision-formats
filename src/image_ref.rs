@@ -201,6 +201,7 @@ mod tests {
     }
 
     #[test]
+    #[expect(deprecated, reason = "NV12 must keep working for hardware encoders")]
     fn a_stride_smaller_than_a_row_is_refused() {
         use crate::pixel_format::{Mono8, NV12};
 

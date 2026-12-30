@@ -232,6 +232,7 @@ fn test_buffer_size() {
 }
 
 #[test]
+#[expect(deprecated, reason = "NV12 must keep working for hardware encoders")]
 fn test_stride_smaller_than_a_row() {
     use crate::pixel_format::{Mono8, NV12, RGB8};
 
