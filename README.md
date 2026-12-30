@@ -16,6 +16,13 @@ from machine vision cameras from companies such as Basler, FLIR, and AVT.
 - Includes structs which reference image data in the [image_ref] module.
 - Includes struct which owns image data in the [owned] module.
 
+The pixel formats of this crate are packed: an image is a single plane in which
+every row holds the same number of bytes, `bits per pixel * width / 8`,
+optionally followed by padding up to the stride. The image constructors, their
+buffer size checks and the row iterators rely on this. Planar formats are
+outside the scope of this crate. The one exception, `NV12`, is deprecated and
+only partly supported, as its documentation describes.
+
 This crate is used extensively in [Strand
 Camera](https://github.com/strawlab/strand-braid).
 
@@ -24,8 +31,11 @@ Camera](https://github.com/strawlab/strand-braid).
 The list of pixel formats variants is currently limited rather limited. Please
 submit an issue or, better, pull request for any additions needed.
 
-We could also address the question of how endian-ness and packed-ness are
-handled. Currently, these are not specified.
+We could also address the question of how endian-ness and bit packing are
+handled. Bit packing stores pixels of, for example, 12 bits without padding
+them to whole bytes, as `Mono12p` in the GenICam naming does. Currently, these
+are not specified. Note that this is another sense of "packed" than the one
+above, where it is the opposite of planar.
 
 We should investigate [`rgb`](https://crates.io/crates/rgb) and [`imgref`](https://crates.io/crates/imgref)
 and see if this crate is completely redundant with those.

@@ -12,6 +12,14 @@
 //! - Includes structs which reference image data in the [image_ref] module.
 //! - Includes struct which owns image data in the [owned] module.
 //!
+//! The pixel formats of this crate are packed: an image is a single plane in
+//! which every row holds the same number of bytes, `bits per pixel * width /
+//! 8`, optionally followed by padding up to the stride. The image
+//! constructors, their buffer size checks and the row iterators rely on this.
+//! Planar formats are outside the scope of this crate. The one exception,
+//! [pixel_format::NV12], is deprecated and only partly supported, as its
+//! documentation describes.
+//!
 //! Additionally several traits are defined to describe image data:
 //!
 //! - [ImageData] defines the basics, such as image dimensions and the data

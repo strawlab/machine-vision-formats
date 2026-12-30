@@ -293,8 +293,8 @@ define_pixel_format!(BayerGB8, "Bayer Green Blue pattern, 1 byte per pixel.");
 define_pixel_format!(BayerGB32f, "Bayer Green Blue pattern, 4 bytes per pixel.");
 define_pixel_format!(BayerGR8, "Bayer Green Red pattern, 1 byte per pixel.");
 define_pixel_format!(BayerGR32f, "Bayer Green Red pattern, 4 bytes per pixel.");
-define_pixel_format!(YUV444, "YUV 4:4:4 8-bit, total 3 bytes per pixel.");
-define_pixel_format!(YUV422, "YUV 4:2:2 8-bit, total 2 bytes per pixel.");
+define_pixel_format!(YUV444, "YUV 4:4:4 8-bit, packed, total 3 bytes per pixel.");
+define_pixel_format!(YUV422, "YUV 4:2:2 8-bit, packed, total 2 bytes per pixel.");
 /// NV12 format, average 12 bits per pixel.
 ///
 /// NV12 is planar: a plane of luma with one byte per pixel is followed by a plane
