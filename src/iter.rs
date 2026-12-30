@@ -1,6 +1,6 @@
 //! Types to facilitate iterating over images
 
-use crate::{pixel_format, ImageMutStride, ImageStride, PixelFormat};
+use crate::{ImageMutStride, ImageStride, PixelFormat, pixel_format};
 
 /// An image whose rows can be iterated over.
 // In a semver-breaking change, we could eliminate this trait and make its
@@ -179,9 +179,9 @@ impl<'a> DoubleEndedIterator for RowChunksExactMut<'a> {
 #[cfg(test)]
 mod test {
     use crate::{
+        ImageBuffer, ImageBufferMutRef, ImageBufferRef, ImageData, ImageMutData, Stride,
         iter::{HasRowChunksExact, HasRowChunksExactMut},
         pixel_format::Mono8,
-        ImageBuffer, ImageBufferMutRef, ImageBufferRef, ImageData, ImageMutData, Stride,
     };
 
     struct RoiIm<'a> {

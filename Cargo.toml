@@ -2,7 +2,7 @@
 name = "machine-vision-formats"
 version = "0.1.7"
 authors = ["Andrew Straw <strawman@astraw.com>"]
-edition = "2018"
+edition = "2024"
 categories = [
     "no-std",
     "data-structures",
@@ -15,7 +15,7 @@ description = "Types and traits for working with raw image data from machine vis
 license = "MIT OR Apache-2.0"
 readme = "README.md"
 keywords = ["cameras", "images"]
-rust-version = "1.53"
+rust-version = "1.85"
 
 [features]
 default = ["std"]

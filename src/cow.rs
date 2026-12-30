@@ -1,7 +1,7 @@
 //! Copy-on-Write (CoW) image that can either borrow or own its pixel data.
 
 use crate::{
-    image_ref::ImageRef, owned::OImage, ImageBuffer, ImageBufferRef, ImageData, PixelFormat, Stride,
+    ImageBuffer, ImageBufferRef, ImageData, PixelFormat, Stride, image_ref::ImageRef, owned::OImage,
 };
 
 /// A Copy-on-Write (CoW) image that can either borrow or own its pixel data.
