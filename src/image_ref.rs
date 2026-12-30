@@ -22,13 +22,16 @@ impl<'a, FMT: PixelFormat> ImageRef<'a, FMT> {
         let fmt = crate::pixel_format::pixfmt::<FMT>().unwrap();
         let min_stride = fmt.bits_per_pixel() as usize * width as usize / 8;
 
-        if height == 0 || stride < fmt.min_stride(width) {
+        if stride < fmt.min_stride(width) {
             return None;
         }
-        let sz = stride * (height as usize - 1) + min_stride;
-
-        if buf.len() < sz {
-            return None;
+        if height > 0 {
+            // Check buffer size. (With height==0, we accept zero length
+            // buffer.)
+            let sz = stride * (height as usize - 1) + min_stride;
+            if buf.len() < sz {
+                return None;
+            }
         }
         Some(Self {
             width,
@@ -94,13 +97,16 @@ impl<'a, FMT: PixelFormat> ImageRefMut<'a, FMT> {
         let fmt = crate::pixel_format::pixfmt::<FMT>().unwrap();
         let min_stride = fmt.bits_per_pixel() as usize * width as usize / 8;
 
-        if height == 0 || stride < fmt.min_stride(width) {
+        if stride < fmt.min_stride(width) {
             return None;
         }
-        let sz = stride * (height as usize - 1) + min_stride;
-
-        if buf.len() < sz {
-            return None;
+        if height > 0 {
+            // Check buffer size. (With height==0, we accept zero length
+            // buffer.)
+            let sz = stride * (height as usize - 1) + min_stride;
+            if buf.len() < sz {
+                return None;
+            }
         }
         Some(Self {
             width,
@@ -214,5 +220,26 @@ mod tests {
         assert!(ImageRef::<NV12>::new(4, 2, 4, &buf).is_some());
         assert!(ImageRefMut::<NV12>::new(4, 2, 3, &mut buf).is_none());
         assert!(ImageRefMut::<NV12>::new(4, 2, 4, &mut buf).is_some());
+    }
+
+    #[test]
+    fn an_image_without_rows_is_accepted() {
+        // As `OImage`. A buffer of any length will do, also an empty one.
+        let mut buf = [0u8; STRIDE];
+        for len in [0, STRIDE] {
+            let im = ImageRef::<RGB8>::new(WIDTH, 0, STRIDE, &buf[..len]).unwrap();
+            assert_eq!((im.width(), im.height(), im.stride()), (WIDTH, 0, STRIDE));
+            assert_eq!(im.rowchunks_exact().count(), 0);
+
+            let im = ImageRefMut::<RGB8>::new(WIDTH, 0, STRIDE, &mut buf[..len]).unwrap();
+            assert_eq!((im.width(), im.height(), im.stride()), (WIDTH, 0, STRIDE));
+            assert_eq!(im.rowchunks_exact().count(), 0);
+        }
+        // An image without pixels at all.
+        assert!(ImageRef::<RGB8>::new(0, 0, 0, &[]).is_some());
+        assert!(ImageRefMut::<RGB8>::new(0, 0, 0, &mut []).is_some());
+        // The stride is checked as for an image with rows.
+        assert!(ImageRef::<RGB8>::new(WIDTH, 0, 8, &[]).is_none());
+        assert!(ImageRefMut::<RGB8>::new(WIDTH, 0, 8, &mut []).is_none());
     }
 }
